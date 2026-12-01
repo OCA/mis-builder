@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Copyright 2026 KMEE
+     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html). -->
+<odoo>
+    <record id="mis_report_instance_view_form" model="ir.ui.view">
+        <field name="model">mis.report.instance</field>
+        <field name="inherit_id" ref="mis_builder.mis_report_instance_view_form" />
+        <field name="arch" type="xml">
+            <group name="widget" position="after">
+                <group name="chart" string="Chart">
+                    <field name="chart_type" />
+                    <field
+                        name="chart_kpi_ids"
+                        widget="many2many_tags"
+                        invisible="not chart_type"
+                        options="{'no_create': True}"
+                    />
+                    <field
+                        name="chart_line_kpi_ids"
+                        widget="many2many_tags"
+                        invisible="chart_type != 'bar'"
+                        options="{'no_create': True}"
+                    />
+                </group>
+            </group>
+        </field>
+    </record>
+</odoo>

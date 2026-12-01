@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Copyright 2026 KMEE
+     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html). -->
+<odoo>
+    <template
+        id="report_mis_report_instance"
+        inherit_id="mis_builder.report_mis_report_instance"
+    >
+        <xpath expr="//div[hasclass('mis_table')]" position="before">
+            <div t-if="o.chart_type" class="mis_chart" style="margin-bottom: 16px;">
+                <t t-out="o._get_chart_svg(matrix)" />
+            </div>
+        </xpath>
+    </template>
+</odoo>
