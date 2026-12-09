@@ -88,7 +88,8 @@ class AccountingExpressionProcessor:
           nbal (negative balance only), fld (custom field)
         * mode is i (initial balance), e (ending balance),
           p (moves over period)
-        * .fieldname is used only with fldp and specifies the field name to sum
+        * .fieldname specifies the field to sum with fldp; .partner_id with
+          pbale or nbale splits ending balances by account and partner
         * there is also a special u mode (unallocated P&L) which computes
           the sum from the beginning until the beginning of the fiscal year
           of the period; it is only meaningful for P&L accounts
@@ -161,6 +162,8 @@ class AccountingExpressionProcessor:
         # before done_parsing: {(ml_domain, mode): set(acc_domain)}
         # after done_parsing: {(ml_domain, mode): list(account_ids)}
         self._map_account_ids = defaultdict(set)
+        self._partner_account_ids = defaultdict(set)
+        self._partner_balances = None
         # {account_domain: set(account_ids)}
         self._account_ids_by_acc_domain = defaultdict(set)
         # smart ending balance (returns AccountingNone if there
@@ -242,6 +245,15 @@ class AccountingExpressionProcessor:
         """
         for mo in self._ACC_RE.finditer(expr):
             field, mode, fld_name, acc_domain, ml_domain = self._parse_match_object(mo)
+            if self._is_partner_balance(field, fld_name):
+                if mode != self.MODE_END:
+                    raise UserError(
+                        self.env._(
+                            "Partner grouping is only supported for ending balances."
+                        )
+                    )
+                self._partner_account_ids[ml_domain].add(acc_domain)
+                continue
             if mode == self.MODE_END and self.smart_end:
                 modes = (self.MODE_INITIAL, self.MODE_VARIATION, self.MODE_END)
             else:
@@ -276,26 +288,32 @@ class AccountingExpressionProcessor:
 
     def done_parsing(self):
         """Replace account domains by account ids in map"""
-        for key, acc_domains in self._map_account_ids.items():
-            all_account_ids = set()
-            for acc_domain in acc_domains:
-                # XXX It is apparently not possible to search accounts by code
-                # across multiple companies at once (due to how _search_code is
-                # implemented for instance), so we have to search each company
-                # separately.
-                account_ids = []
-                for company in self.companies:
-                    acc_domain_with_company = expression.AND(
-                        [acc_domain, [("company_ids", "=", company.id)]]
-                    )
-                    account_ids += (
-                        self._account_model.with_company(company)
-                        .search(acc_domain_with_company)
-                        .ids
-                    )
-                self._account_ids_by_acc_domain[acc_domain].update(account_ids)
-                all_account_ids.update(account_ids)
-            self._map_account_ids[key] = list(all_account_ids)
+        for selectors in (self._map_account_ids, self._partner_account_ids):
+            for key, acc_domains in selectors.items():
+                all_account_ids = set()
+                for acc_domain in acc_domains:
+                    if acc_domain not in self._account_ids_by_acc_domain:
+                        # Account code searches are company-dependent.
+                        for company in self.companies:
+                            domain = expression.AND(
+                                [acc_domain, [("company_ids", "=", company.id)]]
+                            )
+                            self._account_ids_by_acc_domain[acc_domain].update(
+                                self._account_model.with_company(company)
+                                .search(domain)
+                                .ids
+                            )
+                    all_account_ids.update(self._account_ids_by_acc_domain[acc_domain])
+                selectors[key] = list(all_account_ids)
+
+    @staticmethod
+    def _is_partner_balance(field, fld_name):
+        return field in ("pbal", "nbal") and fld_name == "partner_id"
+
+    @property
+    def uses_partner_balances(self):
+        """Whether the parsed expressions request partner balances."""
+        return bool(self._partner_account_ids)
 
     @classmethod
     def has_account_var(cls, expr):
@@ -316,7 +334,8 @@ class AccountingExpressionProcessor:
     def get_aml_domain_for_expr(self, expr, date_from, date_to, account_id=None):
         """Get a domain on account.move.line for an expression.
 
-        Prerequisite: done_parsing() must have been invoked.
+        Prerequisite: done_parsing() must have been invoked. For partner
+        balances, run do_queries() with the report filters first.
 
         Returns a domain that can be used to search on account.move.line.
         """
@@ -324,32 +343,65 @@ class AccountingExpressionProcessor:
         date_domain_by_mode = {}
         for mo in self._ACC_RE.finditer(expr):
             field, mode, fld_name, acc_domain, ml_domain = self._parse_match_object(mo)
+            account_ids = self._account_ids_by_acc_domain[acc_domain]
             aml_domain = list(ml_domain)
-            account_ids = set()
-            account_ids.update(self._account_ids_by_acc_domain[acc_domain])
             if not account_id:
                 aml_domain.append(("account_id", "in", tuple(account_ids)))
+            elif account_id in account_ids:
+                account_ids = {account_id}
+                aml_domain.append(("account_id", "=", account_id))
             else:
-                # filter on account_id
-                if account_id in account_ids:
-                    aml_domain.append(("account_id", "=", account_id))
-                else:
-                    continue
+                continue
             if field == "crd":
                 aml_domain.append(("credit", "<>", 0.0))
             elif field == "deb":
                 aml_domain.append(("debit", "<>", 0.0))
+            elif self._is_partner_balance(field, fld_name):
+                aml_domain = expression.AND(
+                    [
+                        aml_domain,
+                        self._partner_drilldown_domain(ml_domain, account_ids, field),
+                    ]
+                )
             elif fld_name:
                 aml_domain.append((fld_name, "!=", False))
-            aml_domains.append(expression.normalize_domain(aml_domain))
             if mode not in date_domain_by_mode:
                 date_domain_by_mode[mode] = self.get_aml_domain_for_dates(
                     date_from, date_to, mode
                 )
+            if self.uses_partner_balances:
+                # Keep the sign and account selection tied to its date range.
+                aml_domain = expression.AND([aml_domain, date_domain_by_mode[mode]])
+            aml_domains.append(expression.normalize_domain(aml_domain))
         assert aml_domains
+        if self.uses_partner_balances:
+            return expression.OR(aml_domains)
         # TODO we could do this for more precision:
         #      AND(OR(aml_domains[mode]), date_domain[mode]) for each mode
         return expression.OR(aml_domains) + expression.OR(date_domain_by_mode.values())
+
+    def _partner_drilldown_domain(self, domain, account_ids, field):
+        if self._partner_balances is None:
+            raise UserError(
+                self.env._(
+                    "Run the accounting queries before drilling down "
+                    "on partner balances."
+                )
+            )
+        balances = self._partner_balances[domain]
+        groups = []
+        for account_id in sorted(account_ids & balances.keys()):
+            partners = self._partners_with_sign(balances[account_id], field)
+            if partners:
+                groups.append(
+                    [
+                        ("account_id", "=", account_id),
+                        ("partner_id", "in", list(partners)),
+                    ]
+                )
+        return expression.AND(
+            [expression.OR(groups), [("company_id", "in", self.companies.ids)]]
+        )
 
     def get_aml_domain_for_dates(self, date_from, date_to, mode):
         if mode == self.MODE_VARIATION:
@@ -442,33 +494,12 @@ class AccountingExpressionProcessor:
             domain.append(("account_id", "in", self._map_account_ids[key]))
             if additional_move_line_filter:
                 domain.extend(additional_move_line_filter)
-            # fetch sum of debit/credit, grouped by account_id
-            _logger.debug("read_group domain: %s", domain)
-            try:
-                accs = aml_model.with_context(
-                    allowed_company_ids=self.companies.ids
-                )._read_group(
-                    domain,
-                    groupby=("account_id", "company_id"),
-                    aggregates=(
-                        (
-                            "debit:sum",
-                            "credit:sum",
-                            *(f"{field}:sum" for field in self._custom_fields),
-                        )
-                    ),
-                )
-            except ValueError as e:
-                raise UserError(
-                    self.env._(
-                        'Error while querying move line source "%(model_name)s". '
-                        "This is likely due to a filter or expression referencing "
-                        "a field that does not exist in the model.\n\n"
-                        "The technical error message is: %(exception)s. ",
-                        model_name=aml_model._description,
-                        exception=e,
-                    )
-                ) from e
+            accs = self._read_accounting_groups(
+                aml_model,
+                domain,
+                ("account_id", "company_id"),
+                *(f"{field}:sum" for field in self._custom_fields),
+            )
             for account_id, company_id, debit, credit, *custom_fields_sums in accs:
                 rate, dp = company_rates[company_id.id]
                 debit = debit or 0.0
@@ -499,6 +530,102 @@ class AccountingExpressionProcessor:
                 self._data[key][account_id] += initial_data[account_id]
                 self._data[key][account_id] += variation_data[account_id]
 
+        self._query_partner_balances(
+            aml_model, date_from, date_to, additional_move_line_filter, company_rates
+        )
+
+    def _read_accounting_groups(self, aml_model, domain, groupby, *extra_aggregates):
+        _logger.debug("read_group domain: %s", domain)
+        try:
+            return aml_model.with_context(
+                allowed_company_ids=self.companies.ids
+            )._read_group(
+                domain,
+                groupby=groupby,
+                aggregates=("debit:sum", "credit:sum", *extra_aggregates),
+            )
+        except ValueError as e:
+            raise UserError(
+                self.env._(
+                    'Error while querying move line source "%(model_name)s". '
+                    "This is likely due to a filter or expression referencing "
+                    "a field that does not exist in the model.\n\n"
+                    "The technical error message is: %(exception)s. ",
+                    model_name=aml_model._description,
+                    exception=e,
+                )
+            ) from e
+
+    def _query_partner_balances(
+        self, aml_model, date_from, date_to, additional_move_line_filter, company_rates
+    ):
+        self._partner_balances = {}
+        for domain, account_ids in self._partner_account_ids.items():
+            groups = self._partner_balances[domain] = defaultdict(
+                lambda: defaultdict(float)
+            )
+            line_domain = expression.AND(
+                [
+                    domain,
+                    self.get_aml_domain_for_dates(date_from, date_to, self.MODE_END),
+                    additional_move_line_filter or [],
+                    [
+                        ("account_id", "in", account_ids),
+                        ("company_id", "in", self.companies.ids),
+                    ],
+                ]
+            )
+            for (
+                account,
+                company,
+                partner,
+                debit,
+                credit,
+            ) in self._read_accounting_groups(
+                aml_model, line_domain, ("account_id", "company_id", "partner_id")
+            ):
+                rate, _dp = company_rates[company.id]
+                groups[account.id][partner.id] += (
+                    (debit or 0.0) - (credit or 0.0)
+                ) * rate
+
+    def _partners_with_sign(self, balances, field):
+        return {
+            partner_id: balance
+            for partner_id, balance in balances.items()
+            if (balance > 0 if field == "pbal" else balance < 0)
+            and not self.currency.is_zero(balance)
+        }
+
+    def _get_partner_balance(self, domain, field, account_ids):
+        balances = self._partner_balances[domain]
+        return sum(
+            (
+                amount
+                for aid in account_ids
+                for amount in self._partners_with_sign(
+                    balances.get(aid, {}), field
+                ).values()
+            ),
+            AccountingNone,
+        )
+
+    @staticmethod
+    def _get_account_value(entry, field, fld_name):
+        debit, credit = entry.debit, entry.credit
+        if field == "bal":
+            return debit - credit
+        if field == "pbal":
+            return debit - credit if debit >= credit else AccountingNone
+        if field == "nbal":
+            return debit - credit if debit < credit else AccountingNone
+        if field == "deb":
+            return debit
+        if field == "crd":
+            return credit
+        assert field == "fld"
+        return entry.custom_fields[fld_name]
+
     def replace_expr(self, expr):
         """Replace accounting variables in an expression by their amount.
 
@@ -510,28 +637,19 @@ class AccountingExpressionProcessor:
         def f(mo):
             field, mode, fld_name, acc_domain, ml_domain = self._parse_match_object(mo)
             key = (ml_domain, mode)
+            account_ids = self._account_ids_by_acc_domain[acc_domain]
+            if self._is_partner_balance(field, fld_name):
+                return (
+                    "("
+                    + repr(self._get_partner_balance(ml_domain, field, account_ids))
+                    + ")"
+                )
             account_ids_data = self._data[key]
             v = AccountingNone
-            account_ids = self._account_ids_by_acc_domain[acc_domain]
             for account_id in account_ids:
-                entry = account_ids_data[account_id]
-                debit = entry.debit
-                credit = entry.credit
-                if field == "bal":
-                    v += debit - credit
-                elif field == "pbal":
-                    if debit >= credit:
-                        v += debit - credit
-                elif field == "nbal":
-                    if debit < credit:
-                        v += debit - credit
-                elif field == "deb":
-                    v += debit
-                elif field == "crd":
-                    v += credit
-                else:
-                    assert field == "fld"
-                    v += entry.custom_fields[fld_name]
+                v += self._get_account_value(
+                    account_ids_data[account_id], field, fld_name
+                )
             # in initial balance mode, assume 0 is None
             # as it does not make sense to distinguish 0 from "no data"
             if (
@@ -560,30 +678,14 @@ class AccountingExpressionProcessor:
             # the current expression part
             if account_id not in self._account_ids_by_acc_domain[acc_domain]:
                 return "(AccountingNone)"
+            if self._is_partner_balance(field, fld_name):
+                return (
+                    "("
+                    + repr(self._get_partner_balance(ml_domain, field, [account_id]))
+                    + ")"
+                )
             # here we know account_id is involved in acc_domain
-            account_ids_data = self._data[key]
-            entry = account_ids_data[account_id]
-            debit = entry.debit
-            credit = entry.credit
-            if field == "bal":
-                v = debit - credit
-            elif field == "pbal":
-                if debit >= credit:
-                    v = debit - credit
-                else:
-                    v = AccountingNone
-            elif field == "nbal":
-                if debit < credit:
-                    v = debit - credit
-                else:
-                    v = AccountingNone
-            elif field == "deb":
-                v = debit
-            elif field == "crd":
-                v = credit
-            else:
-                assert field == "fld"
-                v = entry.custom_fields[fld_name]
+            v = self._get_account_value(self._data[key][account_id], field, fld_name)
             # in initial balance mode, assume 0 is None
             # as it does not make sense to distinguish 0 from "no data"
             if (
@@ -597,8 +699,16 @@ class AccountingExpressionProcessor:
         account_ids = set()
         for expr in exprs:
             for mo in self._ACC_RE.finditer(expr):
-                _, mode, _, acc_domain, ml_domain = self._parse_match_object(mo)
+                field, mode, fld_name, acc_domain, ml_domain = self._parse_match_object(
+                    mo
+                )
                 key = (ml_domain, mode)
+                if self._is_partner_balance(field, fld_name):
+                    account_ids.update(
+                        self._account_ids_by_acc_domain[acc_domain]
+                        & self._partner_balances[ml_domain].keys()
+                    )
+                    continue
                 account_ids_data = self._data[key]
                 for account_id in self._account_ids_by_acc_domain[acc_domain]:
                     if account_ids_data[account_id].has_data():
