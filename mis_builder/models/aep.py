@@ -594,7 +594,6 @@ class AccountingExpressionProcessor:
             partner_id: balance
             for partner_id, balance in balances.items()
             if (balance > 0 if field == "pbal" else balance < 0)
-            and not self.currency.is_zero(balance)
         }
 
     def _get_partner_balance(self, domain, field, account_ids):

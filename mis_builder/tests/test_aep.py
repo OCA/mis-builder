@@ -287,6 +287,44 @@ class TestAEP(common.TransactionCase):
             self.assertEqual(lines.partner_id, partner)
             self.assertEqual(sum(lines.mapped("balance")), value)
 
+    def test_partner_balances_keep_fractional_amounts_after_conversion(self):
+        account = self.account_ar.copy({"code": "400SMALL"})
+        currency = self.env.ref("base.EUR")
+        date_to = datetime.date(self.curr_year, 3, 31)
+        self.env["res.currency.rate"].create(
+            [
+                {
+                    "currency_id": rate_currency.id,
+                    "company_id": self.company.id,
+                    "name": date_to,
+                    "rate": rate,
+                }
+                for rate_currency, rate in (
+                    (self.company.currency_id, 2.5),
+                    (currency, 1),
+                )
+            ]
+        )
+        partners = self.env["res.partner"].create(
+            [{"name": f"Partner {index}"} for index in range(4)]
+        )
+        for partner in partners[:2]:
+            self._create_move(date_to, 0.01, account, self.account_in, partner=partner)
+        for partner in partners[2:]:
+            self._create_move(date_to, 0.01, self.account_in, account, partner=partner)
+
+        self.aep = AEP(self.company.with_company(self.company), currency)
+        expected = {
+            "pbale.partner_id[400SMALL]": 0.008,
+            "nbale.partner_id[400SMALL]": -0.008,
+        }
+        for expr in expected:
+            self.aep.parse_expr(expr)
+        self.aep.done_parsing()
+        self._do_queries(date_to, date_to)
+        for expr, value in expected.items():
+            self.assertAlmostEqual(self._eval(expr), value, msg=expr)
+
     def test_parse_expr_error_handling(self):
         aep = AEP(self.company)
         with self.assertRaises(UserError) as cm:
