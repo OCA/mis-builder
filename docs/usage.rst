@@ -176,6 +176,9 @@ data: ``{bal|crd|deb|pbal|nbal|fld}{pieu}(.fieldname)?[account selector][journal
 * ``fld``: custom numerical field
 * ``p``, ``i``, ``e``: respectively variation over the period, initial balance, ending balance
 * .fieldname: when ``fld`` is used, the field name to use (eg ``fldp.quantity``).
+  With ``pbale`` or ``nbale``, use ``.partner_id`` to apply the sign test to each
+  ending balance by account and partner. Move lines without a partner share an empty
+  partner group on each account.
 * The account selector is a like expression on the account code (eg ``[70%]``, etc),
   or a domain over accounts (eg ``[("tag_ids.name", "=", "mytag")]``).
 * The journal items domain is an Odoo domain filter on journal items.
@@ -195,6 +198,10 @@ Examples
 * ``bal[70]``: variation of the balance of account 70 over the period (it is the same as balp[70].
 * ``bali[70,60]``: initial balance of accounts 70 and 60.
 * ``bale[1%]``: balance of accounts starting with 1 at end of period.
+* ``pbale.partner_id[40%]`` and ``-nbale.partner_id[40%]``: ending debit and
+  credit balances of accounts starting with 40, split by partner. On a
+  shared account, a debit balance of 100 for one partner and a credit
+  balance of 40 for another appear as 100 and 40.
 * ``crdp[40%]``: sum of all credits on accounts starting with 40 during the period.
 * ``debp[55%][('journal_id.code', '=', 'BNK1')]``: sum of all debits on accounts 55 and
   journal BNK1 during the period.
