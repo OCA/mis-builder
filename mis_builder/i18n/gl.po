@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 16.0\n"
 "Report-Msgid-Bugs-To: \n"
-"PO-Revision-Date: 2026-06-06 02:46+0000\n"
+"PO-Revision-Date: 2026-12-14 16:47+0000\n"
 "Last-Translator: Pablo Castelo <pablocv@gmx.es>\n"
 "Language-Team: none\n"
 "Language: gl\n"
@@ -14,15 +14,19 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: \n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.15.2\n"
+"X-Generator: Weblate 2026.11.2\n"
 
 #. module: mis_builder
 #: model:ir.model.fields,help:mis_builder.field_mis_report_instance_annotation__annotation_context
+#, fuzzy
 msgid ""
 "\n"
 "        Context used when adding annotation\n"
 "        "
 msgstr ""
+"\n"
+"        Contexto usado ao engadir a anotación\n"
+"        "
 
 #. module: mis_builder
 #. odoo-python
@@ -60,6 +64,7 @@ msgstr ""
 
 #. module: mis_builder
 #: model_terms:ir.ui.view,arch_db:mis_builder.mis_report_view_kpi_form
+#, fuzzy
 msgid ""
 "<code>\n"
 "                                            balp[][('tax_line_id.tag_ids', "
@@ -69,11 +74,11 @@ msgid ""
 "tax grid 56."
 msgstr ""
 "<code>\n"
-"                                                                  balp[]"
-"[('tax_line_id.etiqueta_ids', '=',ref('l10n_be.tax_etiqueta_56').id)]\n"
+"                                                                  balp[]["
+"('tax_line_id.tag_ids', '=',ref('l10n_be.tax_tag_56').id)]\n"
 "                                                                 </code>\n"
-"                                                                 : Balance "
-"das liñas de movemento relacionadas coa cuadrícula fiscal 56."
+"                                                                 : Saldo das "
+"liñas de movemento relacionadas coa grella fiscal 56."
 
 #. module: mis_builder
 #: model_terms:ir.ui.view,arch_db:mis_builder.mis_report_view_kpi_form
@@ -110,6 +115,7 @@ msgstr ""
 
 #. module: mis_builder
 #: model_terms:ir.ui.view,arch_db:mis_builder.mis_report_view_kpi_form
+#, fuzzy
 msgid ""
 "<code>bal</code>, <code>crd</code>, <code>deb</code>, <code>\n"
 "                                        pbal</code>, <code>nbal</code>, "
@@ -117,6 +123,11 @@ msgid ""
 "                                        positive balance, negative balance,\n"
 "                                        other numerical field."
 msgstr ""
+"<code>bal</code>, <code>crd</code>, <code>deb</code>, <code>\n"
+"                                        pbal</code>, <code>nbal</code>, "
+"<code>fld</code> : saldo, débito, crédito,\n"
+"                                        saldo positivo, saldo negativo,\n"
+"                                        outro campo numérico."
 
 #. module: mis_builder
 #: model_terms:ir.ui.view,arch_db:mis_builder.mis_report_view_kpi_form
@@ -171,14 +182,15 @@ msgstr ""
 
 #. module: mis_builder
 #: model_terms:ir.ui.view,arch_db:mis_builder.mis_report_view_kpi_form
+#, fuzzy
 msgid ""
 "<code>date_from</code>, <code>date_to</code> : beginning and end date of "
 "the\n"
 "                                        period."
 msgstr ""
-"<code>dáche_from</code>, <code>dáche_to</code> : data de inicio e "
-"finalización do\n"
-"                                                                                          período."
+"<code>date_from</code>, <code>date_to</code> : data de inicio e fin do\n"
+"                                                                                          "
+"período."
 
 #. module: mis_builder
 #: model_terms:ir.ui.view,arch_db:mis_builder.mis_report_view_kpi_form
@@ -330,9 +342,10 @@ msgstr ""
 
 #. module: mis_builder
 #: model:ir.model,name:mis_builder.model_prorata_read_group_mixin
+#, fuzzy
 msgid "Adapt model with date_from/date_to for pro-rata temporis read_group"
 msgstr ""
-"Adapte o modelo con dáche_from / dáche_to para prol-rata temporis read_group"
+"Adapte o modelo con date_from / date_to para pro-rata temporis read_group"
 
 #. module: mis_builder
 #: model:ir.actions.act_window,name:mis_builder.mis_report_instance_add_to_dashboard_action
@@ -409,14 +422,15 @@ msgstr "Dominio analítico"
 #. module: mis_builder
 #. odoo-javascript
 #: code:addons/mis_builder/static/src/components/mis_report_widget.xml:0
-#, python-format
+#, fuzzy, python-format
 msgid "Annotate"
-msgstr ""
+msgstr "Anotar"
 
 #. module: mis_builder
 #: model:ir.model.fields,field_description:mis_builder.field_mis_report_instance_annotation__annotation_context
+#, fuzzy
 msgid "Annotation Context"
-msgstr ""
+msgstr "Contexto da anotación"
 
 #. module: mis_builder
 #: model_terms:ir.ui.view,arch_db:mis_builder.mis_report_view_kpi_form
@@ -532,8 +546,9 @@ msgstr "Compañías para as que se buscarán datos."
 
 #. module: mis_builder
 #: model:ir.model.fields,field_description:mis_builder.field_mis_report_query__company_field_id
+#, fuzzy
 msgid "Company Field"
-msgstr ""
+msgstr "Campo de empresa"
 
 #. module: mis_builder
 #: model:ir.model.fields,field_description:mis_builder.field_mis_report_instance_period__source_cmpcol_to_id
@@ -788,8 +803,9 @@ msgstr "Exportar"
 
 #. module: mis_builder
 #: model:ir.actions.server,name:mis_builder.mis_builder_print_xls_report
+#, fuzzy
 msgid "Export XLS"
-msgstr ""
+msgstr "Exportar XLS"
 
 #. module: mis_builder
 #: model:ir.model.fields,field_description:mis_builder.field_mis_report_kpi__expression
@@ -847,10 +863,13 @@ msgstr "Nome dos campos obtidos"
 
 #. module: mis_builder
 #: model:ir.model.fields,help:mis_builder.field_mis_report_query__company_field_id
+#, fuzzy
 msgid ""
 "Field that defines company on related model.When set, it will be "
 "automatically be added in search domain of query."
 msgstr ""
+"Campo que define a empresa no modelo relacionado. Cando se establece, "
+"engádese automaticamente ao dominio de busca da consulta."
 
 #. module: mis_builder
 #: model:ir.model.fields,field_description:mis_builder.field_mis_report_query__field_ids
@@ -1008,9 +1027,9 @@ msgstr "O nivel de sangría debe ser igual ou maior que 0"
 #. module: mis_builder
 #. odoo-javascript
 #: code:addons/mis_builder/static/src/components/mis_report_widget.xml:0
-#, python-format
+#, fuzzy, python-format
 msgid "Insert note here"
-msgstr ""
+msgstr "Insira aquí a nota"
 
 #. module: mis_builder
 #: model:ir.model.fields.selection,name:mis_builder.selection__mis_report_style__font_style__italic
@@ -1244,13 +1263,15 @@ msgstr "Modelos de informe Os meus"
 
 #. module: mis_builder
 #: model:res.groups,name:mis_builder.group_edit_annotation
+#, fuzzy
 msgid "MIS Report: add annotations"
-msgstr ""
+msgstr "Informe MIS: engadir anotacións"
 
 #. module: mis_builder
 #: model:res.groups,name:mis_builder.group_read_annotation
+#, fuzzy
 msgid "MIS Report: view annotations"
-msgstr ""
+msgstr "Informe MIS: ver anotacións"
 
 #. module: mis_builder
 #: model:ir.ui.menu,name:mis_builder.mis_report_conf_menu
@@ -1292,8 +1313,9 @@ msgstr "Mín"
 
 #. module: mis_builder
 #: model:ir.model,name:mis_builder.model_mis_report_instance_annotation
+#, fuzzy
 msgid "Mis Report Instance Annotation"
-msgstr ""
+msgstr "Anotación da instancia de informe MIS"
 
 #. module: mis_builder
 #: model:ir.model.fields,field_description:mis_builder.field_mis_report_instance_period__mode
@@ -1383,8 +1405,9 @@ msgstr "Normal"
 
 #. module: mis_builder
 #: model:ir.model.fields,field_description:mis_builder.field_mis_report_instance_annotation__note
+#, fuzzy
 msgid "Note"
-msgstr ""
+msgstr "Nota"
 
 #. module: mis_builder
 #: model_terms:ir.ui.view,arch_db:mis_builder.mis_report_style_view_form
@@ -1416,8 +1439,9 @@ msgstr "Desprazamento do período actual"
 
 #. module: mis_builder
 #: model:ir.model.fields,field_description:mis_builder.field_mis_report_instance__wide_display_by_default
+#, fuzzy
 msgid "Open report in wide mode by default"
-msgstr ""
+msgstr "Abrir o informe en modo amplo de forma predeterminada"
 
 #. module: mis_builder
 #: model:ir.model.fields,field_description:mis_builder.field_mis_report_instance_period_sum__period_id
@@ -1435,8 +1459,9 @@ msgstr "Porcentaxe"
 
 #. module: mis_builder
 #: model:ir.model.fields,field_description:mis_builder.field_mis_report_instance_annotation__period_id
+#, fuzzy
 msgid "Period"
-msgstr ""
+msgstr "Período"
 
 #. module: mis_builder
 #: model:ir.model.constraint,message:mis_builder.constraint_mis_report_instance_period_name_unique
@@ -1530,9 +1555,9 @@ msgstr "Relativo a dátaa base do informe"
 #. module: mis_builder
 #. odoo-javascript
 #: code:addons/mis_builder/static/src/components/mis_report_widget.esm.js:0
-#, python-format
+#, fuzzy, python-format
 msgid "Remove"
-msgstr ""
+msgstr "Retirar"
 
 #. module: mis_builder
 #: model:ir.model.fields,field_description:mis_builder.field_mis_report_instance__report_id
@@ -1695,8 +1720,9 @@ msgstr "Nome do estilo"
 
 #. module: mis_builder
 #: model:ir.model.constraint,message:mis_builder.constraint_mis_report_style_style_name_uniq
+#, fuzzy
 msgid "Style name should be unique"
-msgstr ""
+msgstr "O nome do estilo debe ser único"
 
 #. module: mis_builder
 #: model:ir.model.fields,field_description:mis_builder.field_mis_report__subkpi_ids
@@ -1863,12 +1889,18 @@ msgstr ""
 
 #. module: mis_builder
 #: model_terms:ir.ui.view,arch_db:mis_builder.mis_report_view_kpi_form
+#, fuzzy
 msgid ""
 "The following special elements are recognized in the expressions\n"
 "                                    to compute accounting data: <code>{bal|"
 "crd|deb|pbal|nbal|fld}{pieu}(.fieldname)[account\n"
 "                                    selector][journal items domain]</code>."
 msgstr ""
+"Nas expresións\n"
+"                                    para calcular datos contables "
+"recoñécense os seguintes elementos especiais: <code>"
+"{bal|crd|deb|pbal|nbal|fld}{pieu}(.fieldname)[account\n"
+"                                    selector][journal items domain]</code>."
 
 #. module: mis_builder
 #: model:ir.model.fields,field_description:mis_builder.field_mis_kpi_data__date_to
@@ -1905,13 +1937,15 @@ msgstr "Operador non compatible %s para buscar en data"
 
 #. module: mis_builder
 #: model:ir.model.fields,field_description:mis_builder.field_mis_report_instance__user_can_edit_annotation
+#, fuzzy
 msgid "User Can Edit Annotation"
-msgstr ""
+msgstr "O usuario pode editar anotacións"
 
 #. module: mis_builder
 #: model:ir.model.fields,field_description:mis_builder.field_mis_report_instance__user_can_read_annotation
+#, fuzzy
 msgid "User Can Read Annotation"
-msgstr ""
+msgstr "O usuario pode ler anotacións"
 
 #. module: mis_builder
 #: model:ir.actions.server,name:mis_builder.ir_cron_vacuum_temp_reports_ir_actions_server
@@ -1980,30 +2014,30 @@ msgstr "Non pode sumar o período %s consigo mesmo."
 #. module: mis_builder
 #. odoo-python
 #: code:addons/mis_builder/models/mis_report_instance_annotation.py:0
-#, python-format
+#, fuzzy, python-format
 msgid "You do not have the rights to edit annotations"
-msgstr ""
+msgstr "Non ten dereitos para editar anotacións"
 
 #. module: mis_builder
 #. odoo-python
 #: code:addons/mis_builder/models/aep.py:0
-#, python-format
+#, fuzzy, python-format
 msgid "`%(field)s` cannot have a field name in expression %(expr)s"
-msgstr ""
+msgstr "`%(field)s` non pode ter un nome de campo na expresión %(expr)s"
 
 #. module: mis_builder
 #. odoo-python
 #: code:addons/mis_builder/models/aep.py:0
-#, python-format
+#, fuzzy, python-format
 msgid "`fld` can only be used with mode `p` (variation) in expression %s"
-msgstr ""
+msgstr "`fld` só se pode usar co modo `p` (variación) na expresión %s"
 
 #. module: mis_builder
 #. odoo-python
 #: code:addons/mis_builder/models/aep.py:0
-#, python-format
+#, fuzzy, python-format
 msgid "`fld` must have a field name in exression %s"
-msgstr ""
+msgstr "`fld` debe ter un nome de campo na expresión %s"
 
 #. module: mis_builder
 #. odoo-python
@@ -2047,11 +2081,14 @@ msgstr "contra"
 
 #. module: mis_builder
 #: model_terms:ir.ui.view,arch_db:mis_builder.mis_report_view_kpi_form
+#, fuzzy
 msgid ""
 "when <code>fld</code> is used : a field name specifier\n"
 "                                        must be provided (e.g. "
 "<code>fldp.quantity</code>"
 msgstr ""
+"cando se usa <code>fld</code> : débese fornecer un especificador de nome de "
+"campo (por exemplo, <code>fldp.quantity</code>"
 
 #. module: mis_builder
 #: model:ir.model.fields.selection,name:mis_builder.selection__mis_report_style__font_size__x-large
