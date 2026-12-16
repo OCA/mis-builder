@@ -967,13 +967,21 @@ class MisReportInstance(models.Model):
             )
             aep.parse_expr(expr)
             aep.done_parsing()
+            move_line_filter = period._get_additional_move_line_filter()
+            if aep.uses_partner_balances:
+                aep.do_queries(
+                    period.date_from,
+                    period.date_to,
+                    move_line_filter,
+                    period.source_aml_model_name,
+                )
             domain = aep.get_aml_domain_for_expr(
                 expr,
                 period.date_from,
                 period.date_to,
                 account_id,
             )
-            domain.extend(period._get_additional_move_line_filter())
+            domain.extend(move_line_filter)
             views = self._get_drilldown_model_views(period.source_aml_model_name)
             return {
                 "name": self._get_drilldown_action_name(arg),
