@@ -427,8 +427,20 @@ class TestMisReportInstance(common.HttpCase):
         self.report_instance.compute()
 
     def test_drilldown(self):
+        balp200_expr_id = (
+            self.env["mis.report.kpi.expression"]
+            .search(
+                [
+                    ("kpi_id.report_id", "=", self.report_instance.report_id.id),
+                    ("name", "=", "balp[200%]"),
+                ]
+            )[0]
+            .id
+        )
         action = self.report_instance.drilldown(
-            dict(expr="balp[200%]", period_id=self.report_instance.period_ids[0].id)
+            dict(
+                expr_id=balp200_expr_id, period_id=self.report_instance.period_ids[0].id
+            )
         )
         account_ids = (
             self.env["account.account"]
@@ -470,6 +482,16 @@ class TestMisReportInstance(common.HttpCase):
         assert action_name == expected_name
 
     def test_drilldown_views(self):
+        balp200_expr_id = (
+            self.env["mis.report.kpi.expression"]
+            .search(
+                [
+                    ("kpi_id.report_id", "=", self.report_instance.report_id.id),
+                    ("name", "=", "balp[200%]"),
+                ]
+            )[0]
+            .id
+        )
         IrUiView = self.env["ir.ui.view"]
         model_name = "account.move.line"
         IrUiView.search([("model", "=", model_name)]).unlink()
@@ -488,7 +510,9 @@ class TestMisReportInstance(common.HttpCase):
             ]
         )
         action = self.report_instance.drilldown(
-            dict(expr="balp[200%]", period_id=self.report_instance.period_ids[0].id)
+            dict(
+                expr_id=balp200_expr_id, period_id=self.report_instance.period_ids[0].id
+            )
         )
         self.assertEqual(action["view_mode"], "pivot,graph")
         self.assertEqual(action["views"], [[False, "pivot"], [False, "graph"]])
@@ -507,7 +531,9 @@ class TestMisReportInstance(common.HttpCase):
             ]
         )
         action = self.report_instance.drilldown(
-            dict(expr="balp[200%]", period_id=self.report_instance.period_ids[0].id)
+            dict(
+                expr_id=balp200_expr_id, period_id=self.report_instance.period_ids[0].id
+            )
         )
         self.assertEqual(action["view_mode"], "list,form,pivot,graph")
         self.assertEqual(
