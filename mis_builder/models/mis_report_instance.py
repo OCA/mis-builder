@@ -957,36 +957,42 @@ class MisReportInstance(models.Model):
 
     def drilldown(self, arg):
         self.ensure_one()
-        period_id = arg.get("period_id")
-        expr = arg.get("expr")
-        account_id = arg.get("account_id")
-        if period_id and expr and AEP.has_account_var(expr):
-            period = self.env["mis.report.instance.period"].browse(period_id)
-            aep = AEP(
-                self.query_company_ids, self.currency_id, self.report_id.account_model
-            )
-            aep.parse_expr(expr)
-            aep.done_parsing()
-            domain = aep.get_aml_domain_for_expr(
-                expr,
-                period.date_from,
-                period.date_to,
-                account_id,
-            )
-            domain.extend(period._get_additional_move_line_filter())
-            views = self._get_drilldown_model_views(period.source_aml_model_name)
-            return {
-                "name": self._get_drilldown_action_name(arg),
-                "domain": domain,
-                "type": "ir.actions.act_window",
-                "res_model": period.source_aml_model_name,
-                "views": [[False, view] for view in views],
-                "view_mode": ",".join(view for view in views),
-                "target": "current",
-                "context": {"active_test": False},
-            }
-        else:
+        period = self.env["mis.report.instance.period"].search(
+            [("id", "=", arg.get("period_id"))]
+        )
+        if not period or period.report_instance_id != self:
             return False
+        expr = self.env["mis.report.kpi.expression"].search(
+            [("id", "=", arg.get("expr_id"))]
+        )
+        if not expr or expr.kpi_id.report_id != self.report_id:
+            return False
+        if not AEP.has_account_var(expr.name):
+            return False
+        account_id = arg.get("account_id")
+        aep = AEP(
+            self.query_company_ids, self.currency_id, self.report_id.account_model
+        )
+        aep.parse_expr(expr.name)
+        aep.done_parsing()
+        domain = aep.get_aml_domain_for_expr(
+            expr.name,
+            period.date_from,
+            period.date_to,
+            account_id,
+        )
+        domain.extend(period._get_additional_move_line_filter())
+        views = self._get_drilldown_model_views(period.source_aml_model_name)
+        return {
+            "name": self._get_drilldown_action_name(arg),
+            "domain": domain,
+            "type": "ir.actions.act_window",
+            "res_model": period.source_aml_model_name,
+            "views": [[False, view] for view in views],
+            "view_mode": ",".join(view for view in views),
+            "target": "current",
+            "context": {"active_test": False},
+        }
 
     def _get_drilldown_action_name(self, arg):
         kpi_id = arg.get("kpi_id")
