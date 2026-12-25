@@ -5,27 +5,17 @@
 import datetime
 import logging
 import re
-import time
 from collections import defaultdict
 
-import dateutil
 import pytz
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Domain
-from odoo.tools.safe_eval import (
-    datetime as safe_datetime,
-)
-from odoo.tools.safe_eval import (
-    dateutil as safe_dateutil,
-)
-from odoo.tools.safe_eval import (
-    safe_eval,
-)
-from odoo.tools.safe_eval import (
-    time as safe_time,
-)
+from odoo.tools.safe_eval import datetime as safe_datetime
+from odoo.tools.safe_eval import dateutil as safe_dateutil
+from odoo.tools.safe_eval import safe_eval
+from odoo.tools.safe_eval import time as safe_time
 
 from .accounting_none import AccountingNone
 from .aep import AccountingExpressionProcessor as AEP
@@ -555,9 +545,9 @@ class MisReport(models.Model):
             "max": _max,
             "len": len,
             "avg": _avg,
-            "time": time,
-            "datetime": datetime,
-            "dateutil": dateutil,
+            "time": safe_time,
+            "datetime": safe_datetime,
+            "dateutil": safe_dateutil,
             "AccountingNone": AccountingNone,
             "SimpleArray": SimpleArray,
         }
