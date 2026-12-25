@@ -53,6 +53,7 @@ class MisReportInstanceAnnotation(models.Model):
 
         annotations = self.env["mis.report.instance.annotation"].search(
             [
+                ("period_id.report_instance_id", "=", instance_id),
                 ("period_id", "=", period_id),
                 ("kpi_id", "=", kpi_id),
                 ("subkpi_id", "=", subkpi_id),
@@ -71,11 +72,8 @@ class MisReportInstanceAnnotation(models.Model):
 
     @api.model
     def set_annotation(self, cell_id, instance_id, note):
-        if (
-            not self.env["mis.report.instance"]
-            .browse(instance_id)
-            .user_can_edit_annotation
-        ):
+        instance = self.env["mis.report.instance"].browse(instance_id)
+        if not instance.user_can_edit_annotation:
             raise AccessError(
                 self.env._("You do not have the rights to edit annotations")
             )
@@ -88,6 +86,26 @@ class MisReportInstanceAnnotation(models.Model):
             kpi_id, _account_id, period_id, subkpi_id = KpiMatrix._unpack_cell_id(
                 cell_id
             )
+            if (
+                period_id
+                and self.env["mis.report.instance.period"]
+                .browse(period_id)
+                .report_instance_id
+                != instance
+            ):
+                return
+            if (
+                kpi_id
+                and self.env["mis.report.kpi"].browse(kpi_id).report_id
+                != instance.report_id
+            ):
+                return
+            if (
+                subkpi_id
+                and self.env["mis.report.subkpi"].browse(subkpi_id).report_id
+                != instance.report_id
+            ):
+                return
             self.env["mis.report.instance.annotation"].create(
                 {
                     "period_id": period_id,

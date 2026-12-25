@@ -7,6 +7,7 @@ from odoo.tools.safe_eval import (
     _BUILTINS,
     _SAFE_OPCODES,
     assert_valid_codeobj,
+    check_values,
     compile_codeobj,
 )
 
@@ -21,9 +22,10 @@ def mis_safe_eval(expr, locals_dict):
     Returns the evaluated value or DataError.
 
     Raises NameError if the evaluation depends on a variable that is not
-    present in local_dict.
+    present in locals_dict.
     """
     try:
+        check_values(locals_dict)
         c = compile_codeobj(expr, mode="eval")
         assert_valid_codeobj(_SAFE_OPCODES, c, expr)
         globals_dict = {"__builtins__": _BUILTINS}

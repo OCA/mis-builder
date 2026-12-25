@@ -8,4 +8,20 @@
             ('company_ids', '=', False), ('company_ids', 'in', company_ids)]
         </field>
     </record>
+    <record id="mis_builder_multi_company_rule_period" model="ir.rule">
+        <field name="name">Mis Report Instance Period multi company</field>
+        <field name="model_id" ref="model_mis_report_instance_period" />
+        <field name="domain_force">
+            ['|',('report_instance_id.company_id','=',False),('report_instance_id.company_id','in',company_ids), '|',
+            ('report_instance_id.company_ids', '=', False), ('report_instance_id.company_ids', 'in', company_ids)]
+        </field>
+    </record>
+    <record id="mis_builder_multi_company_rule_period_sum" model="ir.rule">
+        <field name="name">Mis Report Instance Period Sum multi company</field>
+        <field name="model_id" ref="model_mis_report_instance_period_sum" />
+        <field name="domain_force">
+            ['|',('period_id.report_instance_id.company_id','=',False),('period_id.report_instance_id.company_id','in',company_ids), '|',
+            ('period_id.report_instance_id.company_ids', '=', False), ('period_id.report_instance_id.company_ids', 'in', company_ids)]
+        </field>
+    </record>
 </odoo>

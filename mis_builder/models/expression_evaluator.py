@@ -45,7 +45,7 @@ class ExpressionEvaluator:
             if isinstance(val, NameDataError):
                 name_error = True
             if replaced_expr != expr:
-                drilldown_args.append({"expr": expr})
+                drilldown_args.append({"expr_id": expression.id or None})
             else:
                 drilldown_args.append(None)
         return vals, drilldown_args, name_error
@@ -58,11 +58,15 @@ class ExpressionEvaluator:
             vals = []
             drilldown_args = []
             name_error = False
-            for expr, replaced_expr in zip(exprs, replaced_exprs, strict=True):
+            for expr, expression, replaced_expr in zip(
+                exprs, expressions, replaced_exprs, strict=True
+            ):
                 val = mis_safe_eval(replaced_expr, locals_dict)
                 vals.append(val)
                 if replaced_expr != expr:
-                    drilldown_args.append({"expr": expr, "account_id": account_id})
+                    drilldown_args.append(
+                        {"expr_id": expression.id or None, "account_id": account_id}
+                    )
                 else:
                     drilldown_args.append(None)
             yield account_id, vals, drilldown_args, name_error
