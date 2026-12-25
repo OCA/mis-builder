@@ -139,7 +139,14 @@ class TestAEP(common.TransactionCase):
         self.aep.parse_expr("bals[700IN]")  # deprecated
 
     def _create_move(
-        self, date, amount, debit_acc, credit_acc, post=True, credit_quantity=0
+        self,
+        date,
+        amount,
+        debit_acc,
+        credit_acc,
+        post=True,
+        credit_quantity=0,
+        partner=None,
     ):
         move = self.move_model.create(
             {
@@ -153,6 +160,7 @@ class TestAEP(common.TransactionCase):
                             "name": "/",
                             "debit": amount,
                             "account_id": debit_acc.id,
+                            "partner_id": partner.id if partner else False,
                         },
                     ),
                     (
@@ -163,6 +171,7 @@ class TestAEP(common.TransactionCase):
                             "credit": amount,
                             "account_id": credit_acc.id,
                             "quantity": credit_quantity,
+                            "partner_id": partner.id if partner else False,
                         },
                     ),
                 ],
@@ -192,6 +201,206 @@ class TestAEP(common.TransactionCase):
     def test_sanity_check(self):
         self.assertEqual(self.company.fiscalyear_last_day, 31)
         self.assertEqual(self.company.fiscalyear_last_month, "12")
+
+    def test_signed_balance_by_partner(self):
+        account = self.account_ar.copy({"code": "400PART"})
+        partner_a, partner_b = self.env["res.partner"].create(
+            [{"name": "Partner A"}, {"name": "Partner B"}]
+        )
+        contact = self.env["res.partner"].create(
+            {"name": "Contact", "parent_id": partner_a.id}
+        )
+        prior_year = datetime.date(self.prev_year, 12, 31)
+        date_from = datetime.date(self.curr_year, 1, 1)
+        date_to = datetime.date(self.curr_year, 3, 31)
+        for date, amount, partner, post in (
+            (prior_year, 120, partner_a, True),
+            (date_from, -20, contact, True),
+            (date_from, -40, partner_b, True),
+            (date_from, 15, False, True),
+            (date_from, 200, partner_a, False),
+            (date_to + datetime.timedelta(days=1), -10, partner_b, True),
+        ):
+            debit, credit = (
+                (account, self.account_in) if amount > 0 else (self.account_in, account)
+            )
+            self._create_move(
+                date, abs(amount), debit, credit, post=post, partner=partner
+            )
+
+        expectations = {
+            "pbale[400PART]": 75,
+            "pbale.partner_id[400PART]": 115,
+            "nbale.partner_id[400PART]": -40,
+        }
+        for expr in expectations:
+            self.aep.parse_expr(expr)
+        self.aep.done_parsing()
+        self.aep.do_queries(date_from, date_to, [("parent_state", "=", "posted")])
+        for expr, value in expectations.items():
+            self.assertEqual(self._eval(expr), value, expr)
+            self.assertEqual(self._eval_by_account_id(expr), {account.id: value}, expr)
+        with self.assertRaisesRegex(UserError, "only supported for ending balances"):
+            AEP(self.company).parse_expr("pbalp.partner_id[400PART]")
+
+        # Exercise the report drilldown with the selected period and target moves.
+        report = self.env["mis.report"].create({"name": "Partner balance test"})
+        kpi = self.env["mis.report.kpi"].create(
+            {
+                "report_id": report.id,
+                "name": "receivables",
+                "description": "Receivables",
+                "expression": "pbale.partner_id[400PART]",
+                "auto_expand_accounts": True,
+            }
+        )
+        instance = self.env["mis.report.instance"].create(
+            {
+                "name": report.name,
+                "report_id": report.id,
+                "company_id": self.company.id,
+                "target_move": "posted",
+                "period_ids": [
+                    Command.create(
+                        {
+                            "name": "Q1",
+                            "mode": "fix",
+                            "manual_date_from": date_from,
+                            "manual_date_to": date_to,
+                        }
+                    )
+                ],
+            }
+        )
+        rows = list(instance._compute_matrix().iter_rows())
+        self.assertEqual([next(row.iter_cells()).val for row in rows], [115, 115])
+        for expr, partner, value in (
+            ("pbale.partner_id[400PART]", partner_a | contact, 115),
+            ("nbale.partner_id[400PART]", partner_b, -40),
+        ):
+            action = instance.drilldown(
+                {
+                    "period_id": instance.period_ids.id,
+                    "kpi_id": kpi.id,
+                    "expr": expr,
+                    "account_id": account.id,
+                }
+            )
+            lines = self.env["account.move.line"].search(action["domain"])
+            self.assertEqual(lines.partner_id, partner)
+            self.assertEqual(sum(lines.mapped("balance")), value)
+        # The income account has a credit balance.
+        action = instance.drilldown(
+            {"period_id": instance.period_ids.id, "kpi_id": kpi.id, "expr": "pbale[]"}
+        )
+        lines = self.env["account.move.line"].search(action["domain"])
+        self.assertEqual(lines.account_id, self.account_ar | account)
+        self.assertEqual(sum(lines.mapped("balance")), 900 + 75)
+
+    def test_partner_balances_settled_by_contacts(self):
+        account = self.account_ar.copy({"code": "400CONT"})
+        partner = self.env["res.partner"].create({"name": "Partner"})
+        contacts = self.env["res.partner"].create(
+            [{"name": f"Contact {i}", "parent_id": partner.id} for i in range(2)]
+        )
+        date = datetime.date(self.curr_year, 3, 31)
+        self._create_move(date, 0.3, account, self.account_in, partner=partner)
+        self._create_move(date, 0.1, self.account_in, account, partner=contacts[0])
+        self._create_move(date, 0.2, self.account_in, account, partner=contacts[1])
+        # The balances do not depend on the access of the user to the partners.
+        (partner | contacts).company_id = self.res_company.create({"name": "Other"})
+        user = self.env["res.users"].create(
+            {
+                "name": "AEP User",
+                "login": "aep_user",
+                "groups_id": [Command.link(self.ref("account.group_account_user"))],
+                "company_id": self.company.id,
+                "company_ids": [Command.set(self.company.ids)],
+            }
+        )
+        self.aep = AEP(self.company.with_user(user))
+        exprs = ("pbale.partner_id[400CONT]", "nbale.partner_id[400CONT]")
+        for expr in exprs:
+            self.aep.parse_expr(expr)
+        self.aep.done_parsing()
+        self._do_queries(date, date)
+        for expr in exprs:
+            self.assertIs(self._eval(expr), AccountingNone, expr)
+
+    def test_partner_balances_on_shared_account(self):
+        branch, other = self.res_company.create(
+            [
+                {"name": "Branch", "parent_id": self.company.id},
+                {"name": "Other", "currency_id": self.company.currency_id.id},
+            ]
+        )
+        account = self.account_ar.copy({"code": "400SHARE"})
+        for shared, code in ((account, "400SHARE"), (self.account_in, "700IN")):
+            shared.with_company(other).code = code
+            shared.company_ids |= other
+        partner = self.env["res.partner"].create({"name": "Partner"})
+        date = datetime.date(self.curr_year, 3, 31)
+        moves = self._create_move(date, 100, account, self.account_in, partner=partner)
+        moves |= self._create_move(date, 30, self.account_in, account, partner=partner)
+        moves[1].company_id = branch
+        self.journal = self.journal_model.create(
+            {"name": "Other", "code": "O", "type": "general", "company_id": other.id}
+        )
+        moves |= self._create_move(date, 40, self.account_in, account, partner=partner)
+
+        self.aep = AEP(self.company | branch | other)
+        expected = {
+            "pbale.partner_id[400SHARE]": (70, moves[:2]),
+            "nbale.partner_id[400SHARE]": (-40, moves[2]),
+        }
+        for expr in expected:
+            self.aep.parse_expr(expr)
+        self.aep.done_parsing()
+        self._do_queries(date, date)
+        for expr, (value, expected_moves) in expected.items():
+            self.assertEqual(self._eval(expr), value, expr)
+            self.assertEqual(self._eval_by_account_id(expr), {account.id: value}, expr)
+            domain = self.aep.get_aml_domain_for_expr(expr, date, date)
+            lines = self.env["account.move.line"].search(domain)
+            self.assertEqual(lines.move_id, expected_moves, expr)
+
+    def test_partner_balances_keep_fractional_amounts_after_conversion(self):
+        account = self.account_ar.copy({"code": "400SMALL"})
+        currency = self.env.ref("base.EUR")
+        date_to = datetime.date(self.curr_year, 3, 31)
+        self.env["res.currency.rate"].create(
+            [
+                {
+                    "currency_id": rate_currency.id,
+                    "company_id": self.company.id,
+                    "name": date_to,
+                    "rate": rate,
+                }
+                for rate_currency, rate in (
+                    (self.company.currency_id, 2.5),
+                    (currency, 1),
+                )
+            ]
+        )
+        partners = self.env["res.partner"].create(
+            [{"name": f"Partner {index}"} for index in range(4)]
+        )
+        for partner in partners[:2]:
+            self._create_move(date_to, 0.01, account, self.account_in, partner=partner)
+        for partner in partners[2:]:
+            self._create_move(date_to, 0.01, self.account_in, account, partner=partner)
+
+        self.aep = AEP(self.company.with_company(self.company), currency)
+        expected = {
+            "pbale.partner_id[400SMALL]": 0.008,
+            "nbale.partner_id[400SMALL]": -0.008,
+        }
+        for expr in expected:
+            self.aep.parse_expr(expr)
+        self.aep.done_parsing()
+        self._do_queries(date_to, date_to)
+        for expr, value in expected.items():
+            self.assertAlmostEqual(self._eval(expr), value, msg=expr)
 
     def test_parse_expr_error_handling(self):
         aep = AEP(self.company)
