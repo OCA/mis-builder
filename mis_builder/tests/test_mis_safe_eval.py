@@ -1,6 +1,8 @@
 # Copyright 2016 ACSONE SA/NV (<http://acsone.eu>)
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html).
 
+import time
+
 import odoo.tests.common as common
 
 from ..models.mis_safe_eval import DataError, NameDataError, mis_safe_eval
@@ -16,6 +18,12 @@ class TestMisSafeEval(common.TransactionCase):
         self.assertTrue(isinstance(val, DataError))
         self.assertEqual(val.name, "#DIV/0")
         val = mis_safe_eval("1a", {})  # syntax error
+        self.assertTrue(isinstance(val, DataError))
+        self.assertEqual(val.name, "#ERR")
+
+    def test_plain_module_in_val_context(self):
+        # plain modules are refused, as in odoo.tools.safe_eval
+        val = mis_safe_eval("a + 1", {"a": 1, "time": time})
         self.assertTrue(isinstance(val, DataError))
         self.assertEqual(val.name, "#ERR")
 
