@@ -9,7 +9,10 @@ from odoo import fields
 from odoo.exceptions import UserError
 from odoo.fields import Domain
 from odoo.tools.float_utils import float_is_zero
-from odoo.tools.safe_eval import datetime, dateutil, safe_eval, time
+from odoo.tools.safe_eval import datetime as safe_datetime
+from odoo.tools.safe_eval import dateutil as safe_dateutil
+from odoo.tools.safe_eval import safe_eval
+from odoo.tools.safe_eval import time as safe_time
 
 from .accounting_none import AccountingNone
 
@@ -194,9 +197,9 @@ class AccountingExpressionProcessor:
         domain_eval_context = {
             "ref": self.env.ref,
             "user": self.env.user,
-            "time": time,
-            "datetime": datetime,
-            "dateutil": dateutil,
+            "time": safe_time,
+            "datetime": safe_datetime,
+            "dateutil": safe_dateutil,
         }
         field, mode, fld_name, account_sel, ml_domain = mo.groups()
         # handle some legacy modes
