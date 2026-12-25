@@ -2,6 +2,7 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html).
 
 import odoo.tests.common as common
+from odoo.exceptions import AccessError
 from odoo.tools import test_reports
 
 from ..models.accounting_none import AccountingNone
@@ -441,6 +442,11 @@ class TestMisReportInstance(common.HttpCase):
         )
         self.assertTrue(("account_id", "in", tuple(account_ids)) in action["domain"])
         self.assertEqual(action["res_model"], "account.move.line")
+        # only the expressions of the report can be drilled down
+        with self.assertRaises(AccessError):
+            self.report_instance.drilldown(
+                dict(expr="balp[300%]", period_id=self.report_instance.period_ids[0].id)
+            )
 
     def test_drilldown_action_name_with_account(self):
         period = self.report_instance.period_ids[0]

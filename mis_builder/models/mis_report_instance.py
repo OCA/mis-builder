@@ -9,7 +9,7 @@ import logging
 from dateutil.relativedelta import relativedelta
 
 from odoo import api, fields, models
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 from .aep import AccountingExpressionProcessor as AEP
 from .expression_evaluator import ExpressionEvaluator
@@ -961,6 +961,13 @@ class MisReportInstance(models.Model):
         expr = arg.get("expr")
         account_id = arg.get("account_id")
         if period_id and expr and AEP.has_account_var(expr):
+            if expr not in self.report_id.all_kpi_ids.expression_ids.mapped("name"):
+                raise AccessError(
+                    self.env._(
+                        "This expression is not part of the report. "
+                        "Please refresh the report and try again."
+                    )
+                )
             period = self.env["mis.report.instance.period"].browse(period_id)
             aep = AEP(
                 self.query_company_ids, self.currency_id, self.report_id.account_model

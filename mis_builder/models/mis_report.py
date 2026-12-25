@@ -5,10 +5,8 @@
 import datetime
 import logging
 import re
-import time
 from collections import defaultdict
 
-import dateutil
 import pytz
 
 from odoo import api, fields, models
@@ -563,9 +561,9 @@ class MisReport(models.Model):
             "max": _max,
             "len": len,
             "avg": _avg,
-            "time": time,
-            "datetime": datetime,
-            "dateutil": dateutil,
+            "time": safe_time,
+            "datetime": safe_datetime,
+            "dateutil": safe_dateutil,
             "AccountingNone": AccountingNone,
             "SimpleArray": SimpleArray,
         }
