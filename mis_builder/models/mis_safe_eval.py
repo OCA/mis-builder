@@ -3,7 +3,7 @@
 
 import traceback
 
-from odoo.tools.safe_eval import _BUILTINS, _SAFE_OPCODES, test_expr
+from odoo.tools.safe_eval import _BUILTINS, _SAFE_OPCODES, check_values, test_expr
 
 from .data_error import DataError, NameDataError
 
@@ -16,9 +16,10 @@ def mis_safe_eval(expr, locals_dict):
     Returns the evaluated value or DataError.
 
     Raises NameError if the evaluation depends on a variable that is not
-    present in local_dict.
+    present in locals_dict.
     """
     try:
+        check_values(locals_dict)
         c = test_expr(expr, _SAFE_OPCODES, mode="eval")
         globals_dict = {"__builtins__": _BUILTINS}
         # pylint: disable=eval-used,eval-referenced
